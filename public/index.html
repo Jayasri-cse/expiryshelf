@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ExpiryShelf</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#eef4f1;--surface:#fff;--ink:#12241f;--muted:#5a6e68;--line:#d3e0db;--brand:#0f6b5c;--brand-ink:#fff;--red:#c62f2f;--red-bg:#fbe4e4;--amb:#a35f00;--amb-bg:#fdecc8;--yel:#7a6a00;--yel-bg:#f6f0b8;--grn:#1d7a42;--grn-bg:#dcf1e3;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1a17;--surface:#15251f;--ink:#e4f0ec;--muted:#93aaa3;--line:#27403a;--brand:#3cc2a8;--brand-ink:#06201a;--red:#ff8d8d;--red-bg:#3d1b1b;--amb:#ffc062;--amb-bg:#3d2c0c;--yel:#ebdc6a;--yel-bg:#38330b;--grn:#7ee0a3;--grn-bg:#12351f;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2{margin:0;line-height:1.15}
+.wrap{max-width:880px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:1.7rem;font-weight:800;letter-spacing:-.02em}
+.sub{color:var(--muted);font-size:.92rem}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+nav{display:flex;gap:4px;overflow-x:auto;border-bottom:2px solid var(--line);margin-bottom:18px}
+nav button{background:none;border:0;padding:10px 14px;font:600 1rem inherit;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
+nav button[aria-selected="true"]{color:var(--brand);border-bottom-color:var(--brand)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+.tile{padding:14px;border-radius:6px;border:1px solid var(--line);background:var(--surface)}
+.tile b{display:block;font-size:2.1rem;font-weight:800;line-height:1}
+.tile span{font-size:.9rem;color:var(--muted)}
+.tile.red{background:var(--red-bg);border-color:var(--red)}.tile.red b{color:var(--red)}
+.tile.amb{background:var(--amb-bg);border-color:var(--amb)}.tile.amb b{color:var(--amb)}
+.tile.yel{background:var(--yel-bg)}.tile.yel b{color:var(--yel)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:16px}
+.panel h2{font-size:1.15rem;margin-bottom:10px}
+.bar{display:flex;height:14px;border-radius:3px;overflow:hidden;margin:8px 0 6px;background:var(--line)}
+.bar i{display:block}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.85rem;color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.row:first-of-type{border-top:0}
+.t{font-weight:600}.s{font-size:.88rem;color:var(--muted)}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:.82rem;font-weight:600;white-space:nowrap}
+.b-red{background:var(--red-bg);color:var(--red)}.b-amb{background:var(--amb-bg);color:var(--amb)}.b-yel{background:var(--yel-bg);color:var(--yel)}.b-grn{background:var(--grn-bg);color:var(--grn)}
+.btn{background:var(--brand);color:var(--brand-ink);border:0;border-radius:5px;padding:9px 16px;font:600 1rem inherit;cursor:pointer}
+.btn.ghost{background:none;color:var(--brand);border:1.5px solid var(--brand)}
+.btn.sm{padding:5px 11px;font-size:.9rem}
+.btn.danger{background:var(--red-bg);color:var(--red)}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+label{display:grid;gap:3px;font-size:.88rem;font-weight:600;color:var(--muted)}
+input,select{font:400 1rem inherit;padding:9px;border:1.5px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink);width:100%}
+.msg{margin-bottom:14px;padding:10px 12px;border-radius:5px;font-size:.95rem}
+.msg.ok{background:var(--grn-bg);color:var(--grn)}.msg.err{background:var(--red-bg);color:var(--red)}
+.empty{color:var(--muted);padding:8px 0}
+details summary{cursor:pointer;font-weight:600;color:var(--brand);margin-bottom:10px}
+.tot{font-size:1.8rem;font-weight:800;color:var(--red)}
+.link{background:none;border:0;color:var(--brand);text-decoration:underline;cursor:pointer;font:inherit;padding:0}
+.auth{max-width:420px;margin:24px auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>ExpiryShelf</h1><span class="sub">Medicine stock and expiry tracker for small pharmacies</span></header>
+<div id="app"></div>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+let TOKEN = localStorage.getItem("token");
+let USER = JSON.parse(localStorage.getItem("user") || "null");
+let TAB = "dash", Q = "";
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const money = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
+const BADGE = { expired: "b-red", within30: "b-amb", within90: "b-yel", ok: "b-grn" };
+const badge = (s, d) => `<span class="badge ${BADGE[s]}">${s === "expired" ? "Expired " + (-d) + " d ago" : s === "ok" ? "OK" : "Expires in " + d + " d"}</span>`;
+const say = (html, type) => { const n = $("#note"); if (n) n.innerHTML = html ? `<div class="msg ${type}" role="status">${html}</div>` : ""; };
+
+async function api(path, opts = {}) {
+  const res = await fetch("/api" + path, {
+    method: opts.method || "GET",
+    headers: { "Content-Type": "application/json", ...(TOKEN ? { Authorization: "Bearer " + TOKEN } : {}) },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && TOKEN) logout();
+  if (!res.ok) throw new Error(data.message || "Something went wrong");
+  return data;
+}
+
+function logout() { TOKEN = null; USER = null; localStorage.clear(); boot(); }
+
+/* ---------- Login / first-time owner setup ---------- */
+async function authScreen() {
+  let has = true;
+  try { has = (await api("/auth/status")).hasOwner; } catch (e) {}
+  $("#app").innerHTML = `<div class="panel auth"><h2>${has ? "Log in" : "Create the owner account"}</h2>
+  <p class="sub">${has ? "Use the account your pharmacy owner created." : "The first account becomes the owner. Add staff later from the Admin tab."}</p>
+  <form id="authF">${has ? "" : '<label>Your name<input name="name" required></label>'}
+  <label>Email<input name="email" type="email" required></label>
+  <label>Password<input name="password" type="password" minlength="6" required></label>
+  <button class="btn">${has ? "Log in" : "Create account"}</button></form><div id="amsg" style="margin-top:12px"></div></div>`;
+  $("#authF").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const d = await api(has ? "/auth/login" : "/auth/register", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
+      TOKEN = d.token; USER = d.user;
+      localStorage.setItem("token", TOKEN); localStorage.setItem("user", JSON.stringify(USER));
+      boot();
+    } catch (err) { $("#amsg").innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+  };
+}
+
+/* ---------- App shell ---------- */
+function boot() {
+  if (!TOKEN || !USER) return authScreen();
+  const tabs = [["dash", "Dashboard"], ["meds", "Medicines"], ["sell", "Sell stock"]].concat(USER.role === "owner" ? [["loss", "Loss report"], ["admin", "Admin"]] : []);
+  if (!tabs.some((t) => t[0] === TAB)) TAB = "dash";
+  $("#app").innerHTML = `<div class="top"><span class="sub">${esc(USER.name)} · ${USER.role}</span><button class="link" id="out">Log out</button></div>
+  <nav id="nav">${tabs.map((t) => `<button data-t="${t[0]}" aria-selected="${t[0] === TAB}">${t[1]}</button>`).join("")}</nav><div id="note"></div><main id="view"></main>`;
+  $("#out").onclick = logout;
+  $("#nav").onclick = (e) => { const t = e.target.dataset.t; if (t) { TAB = t; say(""); boot(); } };
+  render();
+}
+
+async function render() {
+  const v = $("#view");
+  v.innerHTML = '<p class="empty">Loading…</p>';
+  try { v.innerHTML = await VIEWS[TAB](); } catch (e) { v.innerHTML = ""; say(esc(e.message), "err"); }
+}
+
+/* ---------- Views ---------- */
+async function medList() {
+  const meds = await api("/medicines?search=" + encodeURIComponent(Q));
+  if (!meds.length) return `<p class="empty">No medicine matches “${esc(Q)}”. Check the spelling or add it above.</p>`;
+  return meds.map((m) => `<div class="row"><div><div class="t">${esc(m.name)}</div><div class="s">${m.total} units · MRP ₹${m.mrp} · ${m.batches.length} batch${m.batches.length === 1 ? "" : "es"}</div></div>
+  <div>${m.batches.length ? badge(m.batches[0].status, m.batches[0].daysLeft) : '<span class="badge b-red">No stock</span>'} ${USER.role === "owner" ? `<button class="btn danger sm" data-del="${m.id}">Delete</button>` : ""}</div></div>` +
+  m.batches.map((b) => `<div class="row s" style="padding:4px 0 4px 14px;border-top:0"><span>Batch ${esc(b.batchNo)} · ${b.quantity} units · ${b.expiryDate}</span>${badge(b.status, b.daysLeft)}</div>`).join("") +
+  `<form data-addb="${m.id}" style="margin:6px 0 10px 14px"><label>Batch no.<input name="batchNo" required></label><label>Qty<input name="quantity" type="number" min="1" required></label><label>Expiry<input name="expiryDate" type="date" required></label><label>Cost (₹)<input name="purchasePrice" type="number" min="0" step="0.1" required></label><button class="btn ghost sm">Add batch</button></form>`).join("");
+}
+
+const VIEWS = {
+  async dash() {
+    const [d, logs] = await Promise.all([api("/dashboard"), api("/logs")]);
+    const all = Object.values(d.units).reduce((a, b) => a + b, 0) || 1, w = (k) => (d.units[k] / all * 100) + "%";
+    return `<div class="tiles"><div class="tile red"><b>${d.counts.expired}</b><span>Expired batches</span></div><div class="tile amb"><b>${d.counts.within30}</b><span>Expire within 30 days</span></div>
+    <div class="tile yel"><b>${d.counts.within90}</b><span>Expire within 90 days</span></div><div class="tile"><b>${d.low}</b><span>Medicines low on stock</span></div></div>
+    <div class="panel"><h2>Stock by expiry status</h2><div class="bar" role="img" aria-label="Units by expiry status"><i style="width:${w("expired")};background:var(--red)"></i><i style="width:${w("within30")};background:var(--amb)"></i><i style="width:${w("within90")};background:#d8c700"></i><i style="width:${w("ok")};background:var(--grn)"></i></div>
+    <div class="legend"><span>Expired: ${d.units.expired} units</span><span>30 d: ${d.units.within30}</span><span>90 d: ${d.units.within90}</span><span>OK: ${d.units.ok}</span></div>
+    <p class="sub" style="margin:10px 0 0">Money stuck in expired stock: <b>${money(d.loss)}</b></p></div>
+    <div class="panel"><h2>Act on these first</h2>${d.urgent.length ? d.urgent.map((x) => `<div class="row"><div><div class="t">${esc(x.medicine)}</div><div class="s">Batch ${esc(x.batchNo)} · ${x.quantity} units</div></div>${badge(x.status, x.daysLeft)}</div>`).join("") : '<p class="empty">Nothing is close to expiry. Good shelf.</p>'}</div>
+    <div class="panel"><h2>Recent activity</h2>${logs.length ? logs.map((l) => `<div class="row"><div><div class="t">${esc(l.medicine)}</div><div class="s">${esc(l.type.replace("_", " "))} · ${l.quantity} units · ${esc(l.detail || "")}</div></div><span class="s">${esc(l.user)}</span></div>`).join("") : '<p class="empty">No activity yet.</p>'}</div>`;
+  },
+  async meds() {
+    return `<div class="panel"><details><summary>Add a new medicine with its first batch</summary><form data-addmed="1">
+    <label>Name<input name="name" required></label><label>MRP (₹)<input name="mrp" type="number" min="0" step="0.5" required></label><label>Reorder level<input name="reorderLevel" type="number" min="0" value="10" required></label>
+    <label>Batch no.<input name="batchNo" required></label><label>Quantity<input name="quantity" type="number" min="1" required></label><label>Expiry date<input name="expiryDate" type="date" required></label><label>Cost price (₹)<input name="purchasePrice" type="number" min="0" step="0.1" required></label>
+    <button class="btn">Save medicine</button></form></details>
+    <label>Search medicines<input id="q" value="${esc(Q)}" placeholder="Type a name"></label></div><div class="panel" id="list">${await medList()}</div>`;
+  },
+  async sell() {
+    const meds = await api("/medicines");
+    return `<div class="panel"><h2>Sell or dispose stock</h2><p class="sub" style="margin-top:0">The batch that expires first is used first (FEFO). Expired batches are never used for a sale.</p>
+    <form data-sell="1"><label>Medicine<select name="medicineId">${meds.map((m) => `<option value="${m.id}">${esc(m.name)} (${m.total})</option>`).join("")}</select></label>
+    <label>Quantity<input name="quantity" type="number" min="1" required></label><label>Action<select name="type"><option value="sale">Sale</option><option value="dispose">Dispose</option></select></label><button class="btn">Update stock</button></form></div>`;
+  },
+  async loss() {
+    const r = await api("/reports/loss");
+    return `<div class="panel"><h2>Loss from expired stock</h2><div class="tot">${money(r.total)}</div><p class="sub" style="margin-top:0">Quantity × purchase price, across ${r.items.length} expired batch${r.items.length === 1 ? "" : "es"}.</p>
+    ${r.items.length ? r.items.map((i) => `<div class="row"><div><div class="t">${esc(i.medicine)}</div><div class="s">Batch ${esc(i.batchNo)} · ${i.quantity} units × ₹${i.cost}</div></div><b>${money(i.loss)}</b></div>`).join("") + '<p><button class="btn" id="wo">Write off all expired batches</button></p>' : '<p class="empty">No expired batches to write off.</p>'}</div>`;
+  },
+  async admin() {
+    const users = await api("/users");
+    return `<div class="panel"><h2>Add a staff member</h2><form data-staff="1"><label>Name<input name="name" required></label><label>Email<input name="email" type="email" required></label><label>Password<input name="password" type="password" minlength="6" required></label><button class="btn">Create staff account</button></form>
+    ${users.map((u) => `<div class="row"><span class="t">${esc(u.name)}</span><span class="s">${esc(u.email)} · ${u.role}</span></div>`).join("")}</div>
+    <div class="panel"><h2>Import stock from CSV</h2><p class="sub" style="margin-top:0">Columns, in this order: name,mrp,reorderLevel,batchNo,quantity,expiryDate,purchasePrice. Dates look like 2027-03-31.</p>
+    <form data-csv="1"><label>CSV file<input name="file" type="file" accept=".csv,text/csv" required></label><button class="btn">Import</button></form></div>`;
+  },
+};
+
+/* ---------- Actions (event delegation) ---------- */
+async function act(fn, okRerender = true) {
+  try { const r = await fn(); if (r && r.message) say(esc(r.message), "ok"); if (okRerender) await render(); return r; }
+  catch (e) { say(esc(e.message), "err"); }
+}
+
+document.addEventListener("submit", async (e) => {
+  const f = e.target; e.preventDefault();
+  const d = Object.fromEntries(new FormData(f));
+  const batch = { batchNo: d.batchNo, quantity: d.quantity, expiryDate: d.expiryDate, purchasePrice: d.purchasePrice };
+  if (f.dataset.addmed) act(() => api("/medicines", { method: "POST", body: { name: d.name, mrp: d.mrp, reorderLevel: d.reorderLevel, batch } }).then(() => ({ message: `Saved “${d.name}”.` })));
+  else if (f.dataset.addb) act(() => api(`/medicines/${f.dataset.addb}/batches`, { method: "POST", body: batch }).then(() => ({ message: "Batch added." })));
+  else if (f.dataset.sell) act(() => api("/stock/out", { method: "POST", body: d }));
+  else if (f.dataset.staff) act(() => api("/users", { method: "POST", body: d }));
+  else if (f.dataset.csv) {
+    const file = f.querySelector("input[type=file]").files[0];
+    const csv = await file.text();
+    act(async () => {
+      const r = await api("/import", { method: "POST", body: { csv } });
+      return { message: r.message + (r.errors.length ? ". Problems: " + r.errors.slice(0, 5).join("; ") : "") };
+    });
+  }
+});
+
+document.addEventListener("click", (e) => {
+  const t = e.target;
+  if (t.id === "wo") act(() => api("/reports/writeoff", { method: "POST" }));
+  if (t.dataset && t.dataset.del) {
+    if (t.dataset.armed) act(() => api("/medicines/" + t.dataset.del, { method: "DELETE" }));
+    else { t.dataset.armed = "1"; t.textContent = "Click again to delete"; }
+  }
+});
+
+let timer;
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "q") return;
+  Q = e.target.value; clearTimeout(timer);
+  timer = setTimeout(async () => { try { $("#list").innerHTML = await medList(); } catch (err) { say(esc(err.message), "err"); } }, 250);
+});
+
+boot();
+</script>
+</body>
+</html>
