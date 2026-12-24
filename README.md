@@ -1,4 +1,5 @@
 # ExpiryShelf – Medicine Expiry Tracker
+Live Demo: https://expiryshelf.onrender.com/
 
 Full-stack inventory app for small pharmacies. It tracks medicine batches, warns about expiry, and sells stock using **FEFO** (First Expiry, First Out).
 
